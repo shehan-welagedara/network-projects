@@ -1,0 +1,12 @@
+! ===== ISP-SW1 =====
+enable
+configure terminal
+hostname ISP-SW1
+no ip domain-lookup
+ip domain-name kandymyst.local
+enable secret KMyst@En2026
+username admin privilege 15 secret KMyst@Adm2026
+service password-encryption
+! Simulated internet switch: no configuration needed beyond the hostname.
+end
+write memory

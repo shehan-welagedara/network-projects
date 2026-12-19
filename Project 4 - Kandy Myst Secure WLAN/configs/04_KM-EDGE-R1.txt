@@ -1,0 +1,71 @@
+! ===== KM-EDGE-R1 =====
+enable
+configure terminal
+hostname KM-EDGE-R1
+no ip domain-lookup
+ip domain-name kandymyst.local
+enable secret KMyst@En2026
+username admin privilege 15 secret KMyst@Adm2026
+service password-encryption
+banner motd ^Authorised Kandy Myst IT staff only. Activity is logged.^
+interface GigabitEthernet0/0/0
+ description WAN1 ISP-DIALOG corporate line
+ ip address 203.0.113.2 255.255.255.252
+ ip nat outside
+ ip access-group OUTSIDE-IN in
+ no cdp enable
+ no shutdown
+interface GigabitEthernet0/0/1
+ description WAN2 ISP-SLT guest line
+ ip address 198.51.100.2 255.255.255.252
+ ip nat outside
+ ip access-group OUTSIDE-IN in
+ no cdp enable
+ no shutdown
+interface GigabitEthernet0/0/2
+ description Transit to KM-CORE-SW1 Gi1/0/24
+ ip address 10.255.255.1 255.255.255.252
+ ip nat inside
+ ip policy route-map GUEST-PBR
+ no shutdown
+exit
+! anti-spoofing: private sources can never arrive from the internet
+ip access-list extended OUTSIDE-IN
+ deny ip 10.0.0.0 0.255.255.255 any
+ deny ip 172.16.0.0 0.15.255.255 any
+ deny ip 192.168.0.0 0.0.255.255 any
+ permit ip any any
+! NAT: staff/back-office use the corporate line, guests use the guest line
+ip access-list standard NAT-CORP
+ permit 10.20.0.0 0.0.255.255
+ip access-list standard NAT-GUEST
+ permit 172.20.0.0 0.0.3.255
+ip nat inside source list NAT-CORP interface GigabitEthernet0/0/0 overload
+ip nat inside source list NAT-GUEST interface GigabitEthernet0/0/1 overload
+! policy-based routing sends guest traffic to the guest ISP
+ip access-list extended GUEST-SRC
+ permit ip 172.20.0.0 0.0.3.255 any
+route-map GUEST-PBR permit 10
+ match ip address GUEST-SRC
+ set ip next-hop 198.51.100.1
+exit
+ip route 0.0.0.0 0.0.0.0 203.0.113.1
+ip route 0.0.0.0 0.0.0.0 198.51.100.1 10
+ip route 10.20.0.0 255.255.0.0 10.255.255.2
+ip route 172.20.0.0 255.255.252.0 10.255.255.2
+crypto key generate rsa general-keys modulus 1024
+ip ssh version 2
+line con 0
+ logging synchronous
+ exec-timeout 10 0
+ login local
+line vty 0 15
+ transport input ssh
+ exec-timeout 10 0
+ login local
+exit
+logging host 10.20.100.20
+ntp server 10.20.100.20
+no ip http server
+end
+write memory

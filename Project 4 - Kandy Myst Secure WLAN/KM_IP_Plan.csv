@@ -1,0 +1,10 @@
+VLAN,Name,Network,Mask,Gateway,WLC interface,DHCP excluded to,Purpose
+10,MGMT,10.20.10.0,255.255.255.0,10.20.10.1,10.20.10.5,10.20.10.49,"Switch, AP and WLC management (CAPWAP)"
+30,IPTV,10.20.30.0,255.255.255.0,10.20.30.1,10.20.30.5,10.20.30.49,Room televisions and IPTV head-end
+40,CCTV,10.20.40.0,255.255.255.0,10.20.40.1,,10.20.40.49,CCTV NVR and cameras
+100,ADMIN,10.20.100.0,255.255.255.0,10.20.100.1,,10.20.100.99,Back-office PCs and servers (wired only)
+120,STAFF,10.20.120.0,255.255.255.0,10.20.120.1,10.20.120.5,10.20.120.49,KM-Staff WLAN (802.1X)
+130,POS,10.20.130.0,255.255.255.0,10.20.130.1,10.20.130.5,10.20.130.49,KM-POS WLAN and wired POS
+140,DEVICES,10.20.140.0,255.255.255.0,10.20.140.1,10.20.140.5,10.20.140.49,"KM-Devices WLAN (IoT, vendor devices)"
+200,GUEST,172.20.0.0,255.255.252.0,172.20.0.1,172.20.0.5,172.20.0.49,"Cinnamon guest WLAN, internet only"
+999,PARKING,,,,,,Unused ports and trunk native VLAN (no hosts)

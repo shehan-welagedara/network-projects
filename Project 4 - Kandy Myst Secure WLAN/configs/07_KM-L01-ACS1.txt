@@ -1,0 +1,103 @@
+! ===== KM-L01-ACS1 =====
+enable
+configure terminal
+hostname KM-L01-ACS1
+no ip domain-lookup
+ip domain-name kandymyst.local
+enable secret KMyst@En2026
+username admin privilege 15 secret KMyst@Adm2026
+service password-encryption
+banner motd ^Authorised Kandy Myst IT staff only. Activity is logged.^
+spanning-tree mode rapid-pvst
+vlan 10
+ name MGMT
+vlan 30
+ name IPTV
+vlan 40
+ name CCTV
+vlan 100
+ name ADMIN
+vlan 130
+ name POS
+vlan 999
+ name PARKING
+exit
+ip dhcp snooping
+ip dhcp snooping vlan 10,30,40,100,130
+no ip dhcp snooping information option
+interface range GigabitEthernet0/1-2
+ description Uplink to KM-CORE-SW1 (Po1)
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 10,30,40,100,130,999
+ ip dhcp snooping trust
+ channel-group 1 mode active
+ no shutdown
+interface Port-channel1
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 10,30,40,100,130,999
+ ip dhcp snooping trust
+interface FastEthernet0/1
+ description L01-AP01 lightweight AP
+ switchport mode access
+ switchport access vlan 10
+ switchport nonegotiate
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ switchport port-security
+ switchport port-security maximum 1
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ ip dhcp snooping limit rate 15
+ no shutdown
+interface FastEthernet0/2
+ description FO-PC
+ switchport mode access
+ switchport access vlan 100
+ switchport nonegotiate
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ ip dhcp snooping limit rate 15
+ no shutdown
+interface range FastEthernet0/3-24
+ description UNUSED
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+interface Vlan1
+ shutdown
+interface Vlan10
+ description Management
+ ip address 10.20.10.11 255.255.255.0
+ no shutdown
+exit
+ip default-gateway 10.20.10.1
+aaa new-model
+radius-server host 10.20.100.20 key KMyst-Radius-2026
+aaa authentication login default group radius local
+ip access-list standard MGMT-ONLY
+ permit host 10.20.100.30
+ permit 10.20.10.0 0.0.0.255
+ deny any log
+crypto key generate rsa general-keys modulus 1024
+ip ssh version 2
+line con 0
+ logging synchronous
+ exec-timeout 10 0
+ login authentication default
+line vty 0 15
+ transport input ssh
+ exec-timeout 10 0
+ login authentication default
+ access-class MGMT-ONLY in
+exit
+logging host 10.20.100.20
+ntp server 10.20.100.20
+no ip http server
+end
+write memory

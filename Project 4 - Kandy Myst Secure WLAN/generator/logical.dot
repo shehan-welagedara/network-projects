@@ -1,0 +1,30 @@
+graph G {
+graph [fontname="DejaVu Sans", fontsize=11, rankdir=TB, nodesep=0.35, ranksep=0.55, splines=true, label="Kandy Myst by Cinnamon - logical topology (VLANs, subnets, security zones). Source: Author Developed 2026", labelloc=b];
+node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=10, fillcolor=white, penwidth=1.2];
+edge [fontname="DejaVu Sans", fontsize=8.5, color="#555555"];
+subgraph cluster_inet { label=<<b>Internet (simulated ISPs)</b>>; style="rounded,dashed"; color="#999999";
+  SRV [label="INTERNET-SRV\n192.0.2.10\nDNS, web, payment / vendor cloud", fillcolor="#EEEEEE"];
+  EXT [label="EXT-PC\n192.0.2.50\noutside test host", fillcolor="#FDE2E2"];
+  D [label="ISP-DIALOG (2911)\ncorporate line", fillcolor="#DDDDDD"]; S [label="ISP-SLT (2911)\nguest line", fillcolor="#DDDDDD"];
+  SRV -- D [label=" 192.0.2.0/24"]; EXT -- S; D -- S [style=dotted]; }
+subgraph cluster_hotel { label=<<b>Kandy Myst by Cinnamon - hotel network 10.20.0.0/16 + guest 172.20.0.0/22</b>>; style=rounded; color="#2E7D32";
+  E [label="KM-EDGE-R1 (ISR4331)\nNAT: staff -> Dialog, guests -> SLT (PBR)\nanti-spoof ACL, floating default route", fillcolor="#C8E6C9"];
+  C [label="KM-CORE-SW1 (3650)\nSVI gateways .1, DHCP pools, RSTP root\ninter-VLAN ACLs: GUEST-IN, POS-IN, IPTV-IN, DEV-IN, STAFF-IN", fillcolor="#C8E6C9"];
+  W [label="KM-WLC1 (WLC-3504)\nmgmt 10.20.10.5, CAPWAP\n5 WLANs -> dynamic interfaces .5", fillcolor="#E3F2FD"];
+  subgraph cluster_sf { label=<<b>Server VLAN 100 (10.20.100.0/24) + IPTV/CCTV</b>>; style=rounded; color="#1565C0"; bgcolor="#EEF4FC";
+    SF [label="AAA-SRV .20 (RADIUS, NTP, Syslog) | OPERA-PMS .21 | KEYCARD-SRV .22\nIT-ADMIN-PC .30 (only SSH source)\nIPTV-HEADEND 10.20.30.10 | CCTV-NVR 10.20.40.10"]; }
+  subgraph cluster_mgmt { label=<<b>MGMT VLAN 10 (10.20.10.0/24)</b>>; style=rounded; color="#6A1B9A"; bgcolor="#F5EEF8";
+    A [label="KM-L01/L05/L08/L15-ACS1 .11-.14 | KM-SF-SW1 .15\nLACP Po1-Po4, DHCP snooping, port security, BPDU guard"];
+    AP [label="L01/L05/L08/L15-AP01 (3702i)\naccess VLAN 10 only, DHCP option 43 -> WLC"]; }
+  subgraph cluster_wlan { label=<<b>WLANs (tunnelled to WLC, bridged to core VLANs)</b>>; style=rounded; color="#E65100"; bgcolor="#FFF6EC";
+    ST [label="KM-Staff -> VLAN 120\n10.20.120.0/24, WPA2-Ent (802.1X)", fillcolor="#E3F2FD"];
+    PO [label="KM-POS -> VLAN 130\n10.20.130.0/24, WPA2-Ent\nPMS + payment only", fillcolor="#EDE7F6"];
+    TV [label="KM-IPTV -> VLAN 30\n10.20.30.0/24, PSK\nhead-end only", fillcolor="#FFFFFF"];
+    DV [label="KM-Devices -> VLAN 140\n10.20.140.0/24, PSK\nvendor cloud only", fillcolor="#FFF3E0"];
+    GU [label="Cinnamon -> VLAN 200\n172.20.0.0/22, PSK (portal + OWE in production)\ninternet only via guest ISP", fillcolor="#E8F5E9"]; }
+}
+D -- E [label=" WAN1 203.0.113.0/30", penwidth=2, color="#1F3864"]; S -- E [label=" WAN2 198.51.100.0/30", penwidth=2, color="#1F3864"];
+E -- C [label=" 10.255.255.0/30"]; C -- W [label=" trunk 10,30,120-140,200"]; C -- SF [label=" trunk via KM-SF-SW1"];
+C -- A [label=" Po1-Po4 LACP trunks", penwidth=2.5]; A -- AP [label=" access VLAN 10"]; AP -- W [style=dashed, label=" CAPWAP", color="#E65100"];
+W -- ST; W -- PO; W -- TV; W -- DV; W -- GU;
+}

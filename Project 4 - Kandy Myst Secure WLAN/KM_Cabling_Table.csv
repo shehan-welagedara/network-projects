@@ -1,0 +1,32 @@
+From,Port,To,Port,Cable,Purpose
+ISP-DIALOG,G0/0,KM-EDGE-R1,G0/0/0,Copper straight,WAN 1 – corporate line 203.0.113.0/30
+ISP-SLT,G0/0,KM-EDGE-R1,G0/0/1,Copper straight,WAN 2 – guest line 198.51.100.0/30
+ISP-DIALOG,G0/1,ISP-SW1,Fa0/1,Copper straight,Internet 192.0.2.0/24
+ISP-SLT,G0/1,ISP-SW1,Fa0/2,Copper straight,Internet 192.0.2.0/24
+INTERNET-SRV,Fa0,ISP-SW1,Fa0/3,Copper straight,Internet server
+EXT-PC,Fa0,ISP-SW1,Fa0/4,Copper straight,Outside test host
+KM-EDGE-R1,G0/0/2,KM-CORE-SW1,Gi1/0/24,Copper straight,Routed transit 10.255.255.0/30
+KM-WLC1,Gig1,KM-CORE-SW1,Gi1/0/10,Copper straight,"Trunk 10,30,120,130,140,200 (native 10)"
+KM-SF-SW1,Gi0/1,KM-CORE-SW1,Gi1/0/11,Copper straight,"Trunk 10,30,40,100 (native 999)"
+AAA-SRV,Fa0,KM-SF-SW1,Fa0/1,Copper straight,Access VLAN 100
+OPERA-PMS,Fa0,KM-SF-SW1,Fa0/2,Copper straight,Access VLAN 100
+KEYCARD-SRV,Fa0,KM-SF-SW1,Fa0/3,Copper straight,Access VLAN 100
+IPTV-HEADEND,Fa0,KM-SF-SW1,Fa0/4,Copper straight,Access VLAN 30
+CCTV-NVR,Fa0,KM-SF-SW1,Fa0/5,Copper straight,Access VLAN 40
+IT-ADMIN-PC,Fa0,KM-SF-SW1,Fa0/6,Copper straight,Access VLAN 100
+KM-L01-ACS1,Gi0/1,KM-CORE-SW1,Gi1/0/1,Copper straight,Po1 member (LACP trunk)
+KM-L01-ACS1,Gi0/2,KM-CORE-SW1,Gi1/0/2,Copper straight,Po1 member (LACP trunk)
+L01-AP01,Gig0,KM-L01-ACS1,Fa0/1,Copper straight,Access VLAN 10 (AP needs power adapter)
+FO-PC,Fa0,KM-L01-ACS1,Fa0/2,Copper straight,Access VLAN 100
+KM-L05-ACS1,Gi0/1,KM-CORE-SW1,Gi1/0/3,Copper straight,Po2 member (LACP trunk)
+KM-L05-ACS1,Gi0/2,KM-CORE-SW1,Gi1/0/4,Copper straight,Po2 member (LACP trunk)
+L05-AP01,Gig0,KM-L05-ACS1,Fa0/1,Copper straight,Access VLAN 10 (AP needs power adapter)
+GRAINS-POS,Fa0,KM-L05-ACS1,Fa0/2,Copper straight,Access VLAN 130
+KM-L08-ACS1,Gi0/1,KM-CORE-SW1,Gi1/0/5,Copper straight,Po3 member (LACP trunk)
+KM-L08-ACS1,Gi0/2,KM-CORE-SW1,Gi1/0/6,Copper straight,Po3 member (LACP trunk)
+L08-AP01,Gig0,KM-L08-ACS1,Fa0/1,Copper straight,Access VLAN 10 (AP needs power adapter)
+R801-STB,Fa0,KM-L08-ACS1,Fa0/2,Copper straight,Access VLAN 30
+KM-L15-ACS1,Gi0/1,KM-CORE-SW1,Gi1/0/7,Copper straight,Po4 member (LACP trunk)
+KM-L15-ACS1,Gi0/2,KM-CORE-SW1,Gi1/0/8,Copper straight,Po4 member (LACP trunk)
+L15-AP01,Gig0,KM-L15-ACS1,Fa0/1,Copper straight,Access VLAN 10 (AP needs power adapter)
+KOSMOS-POS,Fa0,KM-L15-ACS1,Fa0/2,Copper straight,Access VLAN 130

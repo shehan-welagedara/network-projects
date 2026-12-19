@@ -1,0 +1,21 @@
+! ===== ISP-SLT =====
+enable
+configure terminal
+hostname ISP-SLT
+no ip domain-lookup
+ip domain-name kandymyst.local
+enable secret KMyst@En2026
+username admin privilege 15 secret KMyst@Adm2026
+service password-encryption
+interface GigabitEthernet0/0
+ description WAN to KM-EDGE-R1 G0/0/1 (hotel guest line)
+ ip address 198.51.100.1 255.255.255.252
+ no shutdown
+interface GigabitEthernet0/1
+ description Internet LAN (ISP-SW1)
+ ip address 192.0.2.2 255.255.255.0
+ no shutdown
+exit
+ip route 203.0.113.0 255.255.255.252 192.0.2.1
+end
+write memory
