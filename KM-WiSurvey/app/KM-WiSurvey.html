@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KM-WiSurvey – Wi-Fi survey and heatmap tool</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--ink:#1d2430;--muted:#5b6575;--line:#d8dde6;--bg:#f6f7f9;--accent:#8a1538;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;font-family:Segoe UI,system-ui,Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:14px}
+header{background:var(--accent);color:#fff;padding:12px 20px;display:flex;align-items:baseline;gap:16px}
+header h1{font-size:18px;margin:0}
+header span{opacity:.85;font-size:12px}
+nav{display:flex;gap:2px;background:#fff;border-bottom:1px solid var(--line);padding:0 12px;flex-wrap:wrap}
+nav button{border:0;background:none;padding:10px 14px;cursor:pointer;font-size:13px;color:var(--muted);border-bottom:3px solid transparent}
+nav button.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+main{padding:16px 20px}
+section{display:none}
+section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:14px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+label{font-size:12px;color:var(--muted)}
+select,input[type=number],input[type=text]{padding:5px 7px;border:1px solid var(--line);border-radius:5px;font-size:13px}
+button.b{background:var(--accent);color:#fff;border:0;border-radius:5px;padding:7px 12px;cursor:pointer;font-size:13px}
+button.g{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:6px 11px;cursor:pointer;font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:12px}
+th,td{border-bottom:1px solid var(--line);padding:5px 7px;text-align:left;white-space:nowrap}
+th{background:#eef1f5;position:sticky;top:0;cursor:pointer}
+.tw{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:6px}
+.stat{display:inline-block;min-width:130px;margin-right:12px}
+.stat b{display:block;font-size:22px}
+.muted{color:var(--muted);font-size:12px}
+.canvwrap{position:relative;overflow:auto;border:1px solid var(--line);border-radius:6px;max-height:78vh;background:#fff}
+canvas{display:block}
+.legend{display:flex;align-items:center;gap:6px;font-size:12px}
+.legend i{display:inline-block;width:260px;height:12px;border-radius:3px}
+.chip{display:inline-block;padding:2px 8px;border-radius:10px;background:#eef1f5;margin:2px;font-size:12px}
+.warn{color:#a4161a}
+code{background:#eef1f5;padding:1px 4px;border-radius:3px}
+</style>
+</head>
+<body>
+<header><h1>KM-WiSurvey</h1><span>Passive Wi-Fi survey, analysis and heatmap tool · Kandy Myst by Cinnamon · CT6052ES · Author: Shehan Welagedara · v1.0</span></header>
+<nav id="nav"></nav>
+<main>
+
+<section id="t-load" class="on">
+ <div class="card">
+  <h3 style="margin-top:0">1. Load survey files</h3>
+  <p class="muted">Select every <code>.txt</code> file the capture script saved in the <code>Survey</code> folder (Ctrl+A in the file dialog). Each file is one survey point named <code>FLOOR-CELL</code>, for example <code>L1-H6</code>, <code>L8-F3</code>, <code>PL-C9</code>. Files are read only in this browser; nothing is uploaded.</p>
+  <input type="file" id="files" multiple accept=".txt">
+  <label style="margin-left:12px">Floor plans (optional, name each image after its floor, e.g. L5.png): <input type="file" id="planfiles" multiple accept="image/*"></label>
+  <p id="loadmsg" class="muted"></p>
+ </div>
+ <div class="card">
+  <h3 style="margin-top:0">2. Mark the hotel's own networks</h3>
+  <p class="muted">Tick the SSIDs that belong to the audited hotel WLAN. Everything else is treated as "Unknown – neighbouring". Owner is decided by SSID plus position, never assumed from a name alone.</p>
+  <div id="ssidpick" class="muted">Load files first.</div>
+ </div>
+ <div class="card" id="summary"></div>
+</section>
+
+<section id="t-obs">
+ <div class="card"><div class="row">
+  <label>Points <select id="obsPoint"><option value="">All</option></select></label>
+  <label><input type="checkbox" id="mask" checked> Mask BSSID (last 3 octets)</label>
+  <label><input type="checkbox" id="hotelOnly"> Hotel SSIDs only</label>
+  <button class="g" onclick="exportObs()">Export CSV (Table 3)</button>
+ </div></div>
+ <div class="tw"><table id="obsT"></table></div>
+</section>
+
+<section id="t-inv">
+ <div class="card"><div class="row">
+  <button class="g" onclick="exportInv()">Export CSV (Table 4)</button>
+  <span class="muted">Unique access points counted by BSSID. RSSI shown is the strongest reading across all points.</span>
+ </div></div>
+ <div class="tw"><table id="invT"></table></div>
+</section>
+
+<section id="t-ch">
+ <div class="card"><div class="row">
+  <label>Band <select id="chBand"><option>2.4 GHz</option><option>5 GHz</option></select></label>
+  <label>Point <select id="chPoint"><option value="">All points (unique BSSIDs)</option></select></label>
+ </div><p class="muted">Number of BSSIDs heard on each channel. At 2.4 GHz only channels 1, 6 and 11 do not overlap; BSSIDs on other channels interfere with two of them.</p></div>
+ <div class="card"><canvas id="chC" width="1100" height="320"></canvas></div>
+</section>
+
+<section id="t-heat">
+ <div class="card"><div class="row">
+  <label>Floor plan <select id="hPlan"></select></label>
+  <label>Points from floor(s) <input type="text" id="hFloors" size="10" placeholder="e.g. L1"></label>
+  <label>Band <select id="hBand"><option value="all">Both</option><option>2.4 GHz</option><option>5 GHz</option></select></label>
+  <label>Networks <select id="hNet"><option value="hotel">Hotel SSIDs</option><option value="all">All networks</option></select></label>
+  <label>IDW power <input type="number" id="hPow" value="2" min="1" max="4" step="0.5" style="width:55px"></label>
+  <label>Radius (cells) <input type="number" id="hRad" value="3" min="1" max="10" step="0.5" style="width:55px"></label>
+  <label>Opacity <input type="number" id="hOp" value="0.55" min="0.1" max="1" step="0.05" style="width:60px"></label>
+  <button class="b" onclick="drawHeat()">Draw</button>
+  <button class="g" onclick="savePNG('heatC','measured_heatmap')">Save PNG</button>
+ </div>
+ <div class="legend" style="margin-top:8px">−90 dBm <i id="lg1"></i> −40 dBm <span class="muted" style="margin-left:12px">Each value = strongest selected AP at that point, % converted to dBm. Areas further than the radius from any point are left uncoloured (no data).</span></div></div>
+ <div class="canvwrap"><canvas id="heatC"></canvas></div>
+</section>
+
+<section id="t-pred">
+ <div class="card"><div class="row">
+  <label>Floor plan <select id="pPlan"></select></label>
+  <label>Band <select id="pBand"><option value="5">5 GHz</option><option value="2.4">2.4 GHz</option></select></label>
+  <label>AP model <select id="pModel">
+   <option value="20|C9120AXI ceiling">Cisco 9120AXI ceiling (20 dBm EIRP)</option>
+   <option value="17|C9105AXW in-room">Cisco 9105AXW wall plate (17 dBm EIRP)</option></select></label>
+  <label>Path-loss exponent n <input type="number" id="pN" value="3.1" step="0.1" style="width:60px"></label>
+  <label>Scale (m/px) <input type="number" id="pMpp" step="0.0001" style="width:80px"></label>
+  <button class="g" onclick="calStart()">Calibrate</button>
+  <button class="g" onclick="APs[curPlan('p')]=[];drawPred()">Clear APs</button>
+  <button class="b" onclick="drawPred()">Draw</button>
+  <button class="g" onclick="savePNG('predC','predictive_heatmap')">Save PNG</button>
+ </div>
+ <p class="muted" id="pMsg">Click the plan to place an AP; right-click an AP to remove it. Model: RSSI = EIRP − [L(1 m) + 10·n·log10(d)], L(1 m) = 20·log10(f MHz) − 27.55, strongest AP wins. n ≈ 3.0–3.1 follows ITU-R P.1238 indoor values. Label exports "Proposed WLAN – predictive simulation".</p>
+ <div class="legend">−90 dBm <i id="lg2"></i> −40 dBm <span class="muted" style="margin-left:12px">Dashed contour = −67 dBm design target.</span></div></div>
+ <div class="canvwrap"><canvas id="predC"></canvas></div>
+</section>
+
+<section id="t-about">
+ <div class="card">
+  <h3 style="margin-top:0">How KM-WiSurvey works</h3>
+  <ol>
+   <li><b>Capture</b> – <code>wifi_capture.bat</code> runs the Windows command <code>netsh wlan show networks mode=bssid</code> at each grid point and saves the output as <code>FLOOR-CELL.txt</code>. netsh reports SSID, authentication, encryption and, for each BSSID, signal quality (%), radio type, band and channel.</li>
+   <li><b>Parse</b> – this page reads each file, splits it into SSID and BSSID blocks, and converts signal quality to dBm with the Windows mapping dBm = (quality ÷ 2) − 100 (0% = −100 dBm, 100% = −50 dBm).</li>
+   <li><b>Position</b> – the grid cell in the file name gives the point's position on the as-built floor plan (cell centre).</li>
+   <li><b>Measured heatmap</b> – for each pixel, inverse-distance weighting (IDW) of the point values within the chosen radius estimates signal strength; pixels beyond the radius are left blank rather than guessed.</li>
+   <li><b>Predictive heatmap</b> – for each pixel, the log-distance path-loss model gives the signal from every placed AP and keeps the strongest.</li>
+  </ol>
+  <p class="muted">Limitations: netsh reports a quality percentage, not raw RSSI, so dBm values are converted estimates; the laptop's adapter and antenna affect readings; IDW interpolates between points and cannot show walls between them; the predictive model folds wall losses into the exponent n and is a simulation, not a measurement.</p>
+ </div>
+</section>
+</main>
+
+<script>
+const PLANS = {};
+const TABS=[['t-load','1 Load'],['t-obs','2 Observations'],['t-inv','3 AP inventory'],['t-ch','4 Channels'],['t-heat','5 Measured heatmap'],['t-pred','6 Predictive (Part B)'],['t-about','About / method']];
+const nav=document.getElementById('nav');
+TABS.forEach(([id,t],i)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>show(id);if(!i)b.className='on';b.dataset.id=id;nav.appendChild(b)});
+function show(id){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===id));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.id===id));
+ if(id==='t-obs')renderObs();if(id==='t-inv')renderInv();if(id==='t-ch')drawCh();if(id==='t-heat')drawHeat();if(id==='t-pred')drawPred();}
+
+// ---------- parsing ----------
+function pctToDbm(p){return p/2-100}
+function parseNetsh(text,fname){
+ const lines=text.replace(/\r/g,'').split('\n');
+ let point=(fname||'').replace(/\.txt$/i,''),time='';
+ const obs=[];let ssid=null,auth='',enc='',cur=null;
+ const kv=l=>{const i=l.indexOf(':');return i<0?null:[l.slice(0,i).trim(),l.slice(i+1).trim()]};
+ for(const raw of lines){
+  const l=raw.trimEnd(); if(!l.trim())continue;
+  if(/^POINT /.test(l)){point=l.slice(6).trim()||point;continue}
+  if(/^TIME /.test(l)){time=l.slice(5).trim();continue}
+  const p=kv(l); if(!p)continue; const [k,v]=p;
+  if(/^SSID \d+$/.test(k)){ssid=v||'(hidden)';auth='';enc='';cur=null;continue}
+  if(ssid===null)continue;
+  if(/^Authentication$/i.test(k)){auth=v;continue}
+  if(/^Encryption$/i.test(k)){enc=v;continue}
+  if(/^BSSID \d+$/.test(k)){cur={point,time,ssid,auth,enc,bssid:v.toLowerCase(),pct:null,dbm:null,radio:'',band:'',channel:''};obs.push(cur);continue}
+  if(!cur)continue;
+  if(/^Signal$/i.test(k)){const n=parseInt(v);cur.pct=n;cur.dbm=pctToDbm(n);continue}
+  if(/^Radio type$/i.test(k)){cur.radio=v;continue}
+  if(/^Band$/i.test(k)){cur.band=v;continue}
+  if(/^Channel$/i.test(k)){cur.channel=v;continue}
+ }
+ obs.forEach(o=>{if(!o.band&&o.channel){const c=+o.channel;o.band=c>14?'5 GHz':'2.4 GHz'}});
+ return {point,time,obs};
+}
+function pointPos(name){
+ const m=/^([A-Za-z]+\d*)-([A-Pa-p])(\d+)$/.exec(name.trim());
+ if(!m)return null;
+ return {floor:m[1].toUpperCase(),col:m[2].toUpperCase().charCodeAt(0)-65,row:+m[3]-1};
+}
+function planForFloor(f){if(PLANS[f])return f;if(f==='L1')return 'L1';if(/^(PL|POOL|L15)$/.test(f))return 'PoolLevel';const n=+f.replace(/^L/,'');if(n>=6&&n<=14)return 'L6_typical';return null}
+
+// ---------- state ----------
+let POINTS=[],OBS=[],HOTEL=new Set();
+document.getElementById('files').addEventListener('change',async e=>{
+ POINTS=[];OBS=[];
+ for(const f of e.target.files){const t=await f.text();const r=parseNetsh(t,f.name);
+  const pos=pointPos(r.point);POINTS.push({name:r.point,time:r.time,pos,n:r.obs.length});r.obs.forEach(o=>OBS.push(o))}
+ POINTS.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+ const bad=POINTS.filter(p=>!p.pos).map(p=>p.name);
+ document.getElementById('loadmsg').innerHTML=`Loaded <b>${POINTS.length}</b> points and <b>${OBS.length}</b> BSSID observations.`+(bad.length?` <span class="warn">Names not in FLOOR-CELL form (not placed on a plan): ${bad.join(', ')}</span>`:'');
+ const ss=[...new Set(OBS.map(o=>o.ssid))].sort();
+ const cnt=s=>new Set(OBS.filter(o=>o.ssid===s).map(o=>o.bssid)).size;
+ document.getElementById('ssidpick').innerHTML=ss.map(s=>`<label style="display:inline-block;margin:3px 10px 3px 0;color:var(--ink)"><input type="checkbox" value="${esc(s)}" ${HOTEL.has(s)?'checked':''}> ${esc(s)} <span class="muted">(${cnt(s)} BSSIDs)</span></label>`).join('')||'No networks found.';
+ document.querySelectorAll('#ssidpick input').forEach(c=>c.onchange=()=>{c.checked?HOTEL.add(c.value):HOTEL.delete(c.value);summary()});
+ ['obsPoint','chPoint'].forEach(id=>{const s=document.getElementById(id);s.length=1;POINTS.forEach(p=>s.add(new Option(p.name,p.name)))});
+ summary();
+});
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function maskB(b){return document.getElementById('mask').checked?b.split(':').slice(0,3).join(':')+':xx:xx:xx':b}
+function summary(){
+ const uniq=new Set(OBS.map(o=>o.bssid)),hotelB=new Set(OBS.filter(o=>HOTEL.has(o.ssid)).map(o=>o.bssid));
+ const best={};OBS.filter(o=>HOTEL.has(o.ssid)).forEach(o=>{best[o.point]=Math.max(best[o.point]??-200,o.dbm)});
+ const weak=POINTS.filter(p=>(best[p.name]??-200)<-67).length;
+ document.getElementById('summary').innerHTML=`<span class="stat"><b>${POINTS.length}</b><span class="muted">survey points</span></span><span class="stat"><b>${uniq.size}</b><span class="muted">unique BSSIDs</span></span><span class="stat"><b>${new Set(OBS.map(o=>o.ssid)).size}</b><span class="muted">SSIDs</span></span><span class="stat"><b>${hotelB.size}</b><span class="muted">hotel BSSIDs</span></span><span class="stat"><b>${HOTEL.size?weak:'–'}</b><span class="muted">points below −67 dBm (hotel)</span></span>`;
+}
+
+// ---------- tables ----------
+function owner(o){return HOTEL.has(o.ssid)?'Hotel':'Unknown – neighbouring'}
+let sortKey={obs:null,inv:null};
+function table(el,cols,rows,kind){
+ const k=sortKey[kind];if(k){rows=[...rows].sort((a,b)=>{const x=a[k.c],y=b[k.c];return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),undefined,{numeric:true}))*k.d})}
+ el.innerHTML='<tr>'+cols.map((c,i)=>`<th data-i="${i}">${c[0]}</th>`).join('')+'</tr>'+rows.map(r=>'<tr>'+cols.map(c=>`<td>${esc(r[c[1]]??'')}</td>`).join('')+'</tr>').join('');
+ el.querySelectorAll('th').forEach(th=>th.onclick=()=>{const c=cols[+th.dataset.i][1];sortKey[kind]={c,d:sortKey[kind]?.c===c?-sortKey[kind].d:1};kind==='obs'?renderObs():renderInv()});
+}
+const OBSCOLS=[['Point','point'],['Time','time'],['SSID','ssid'],['BSSID','bssidM'],['Signal %','pct'],['RSSI (dBm, est.)','dbm'],['Band','band'],['Channel','channel'],['Standard','radio'],['Authentication','auth'],['Encryption','enc'],['Owner','owner']];
+function obsRows(){const p=document.getElementById('obsPoint').value,h=document.getElementById('hotelOnly').checked;
+ return OBS.filter(o=>(!p||o.point===p)&&(!h||HOTEL.has(o.ssid))).map(o=>({...o,bssidM:maskB(o.bssid),owner:owner(o)}))}
+function renderObs(){table(document.getElementById('obsT'),OBSCOLS,obsRows(),'obs')}
+['obsPoint','mask','hotelOnly'].forEach(id=>document.getElementById(id).onchange=renderObs);
+const INVCOLS=[['AP ID','id'],['SSID','ssid'],['BSSID','bssidM'],['Owner','owner'],['Band','band'],['Channel','channel'],['Standard','radio'],['Authentication','auth'],['Encryption','enc'],['Best RSSI (dBm)','best'],['Seen at points','seen']];
+function invRows(){const m={};OBS.forEach(o=>{const r=m[o.bssid]||(m[o.bssid]={...o,best:-200,pts:new Set()});r.best=Math.max(r.best,o.dbm);r.pts.add(o.point)});
+ return Object.values(m).sort((a,b)=>(owner(a)===owner(b)?b.best-a.best:owner(a)==='Hotel'?-1:1)).map((r,i)=>({...r,id:'AP'+String(i+1).padStart(2,'0'),bssidM:maskB(r.bssid),owner:owner(r),seen:r.pts.size}))}
+function renderInv(){table(document.getElementById('invT'),INVCOLS,invRows(),'inv')}
+function csv(cols,rows,name){const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const t=[cols.map(c=>q(c[0])).join(','),...rows.map(r=>cols.map(c=>q(r[c[1]])).join(','))].join('\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download=name;a.click()}
+function exportObs(){csv(OBSCOLS,obsRows(),'KM-WiSurvey_Table3_observations.csv')}
+function exportInv(){csv(INVCOLS,invRows(),'KM-WiSurvey_Table4_AP_inventory.csv')}
+
+// ---------- channels ----------
+document.getElementById('chBand').onchange=drawCh;document.getElementById('chPoint').onchange=drawCh;
+function drawCh(){const c=document.getElementById('chC'),x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);
+ const band=document.getElementById('chBand').value,p=document.getElementById('chPoint').value;
+ const m={};OBS.filter(o=>o.band===band&&(!p||o.point===p)).forEach(o=>{(m[o.channel]=m[o.channel]||{h:new Set(),n:new Set()})[HOTEL.has(o.ssid)?'h':'n'].add(o.bssid)});
+ let chans=band==='2.4 GHz'?[1,2,3,4,5,6,7,8,9,10,11,12,13]:Object.keys(m).map(Number).sort((a,b)=>a-b);
+ if(!chans.length){x.fillStyle='#5b6575';x.font='14px Segoe UI';x.fillText('No data for this band.',20,40);return}
+ const mx=Math.max(1,...chans.map(ch=>(m[ch]?.h.size||0)+(m[ch]?.n.size||0)));
+ const L=50,B=280,W=(c.width-L-20)/chans.length;x.font='12px Segoe UI';x.strokeStyle='#d8dde6';
+ for(let i=0;i<=4;i++){const y=B-i*(B-30)/4;x.beginPath();x.moveTo(L,y);x.lineTo(c.width-20,y);x.stroke();x.fillStyle='#5b6575';x.fillText(Math.round(mx*i/4),20,y+4)}
+ chans.forEach((ch,i)=>{const h=m[ch]?.h.size||0,n=m[ch]?.n.size||0,s=(B-30)/mx,X=L+i*W+W*0.15,w=W*0.7;
+  x.fillStyle='#8a1538';x.fillRect(X,B-h*s,w,h*s);x.fillStyle='#9aa4b5';x.fillRect(X,B-(h+n)*s,w,n*s);
+  x.fillStyle=(band==='2.4 GHz'&&![1,6,11].includes(ch))?'#a4161a':'#1d2430';x.fillText(String(ch),X+w/2-6,B+16);if(h+n)x.fillText(String(h+n),X+w/2-6,B-(h+n)*s-4)});
+ x.fillStyle='#8a1538';x.fillRect(L,300,12,12);x.fillStyle='#1d2430';x.fillText('Hotel BSSIDs',L+16,310);x.fillStyle='#9aa4b5';x.fillRect(L+110,300,12,12);x.fillStyle='#1d2430';x.fillText('Other BSSIDs',L+126,310);
+ x.fillStyle='#1d2430';x.font='600 13px Segoe UI';x.fillText(`BSSIDs per channel, ${band}${p?' at '+p:''}`,L,18)}
+
+// ---------- colour ----------
+function col(d){const t=Math.max(0,Math.min(1,(d+90)/50));const st=[[0,[165,0,38]],[0.3,[244,109,67]],[0.5,[254,224,139]],[0.7,[166,217,106]],[1,[26,152,80]]];
+ for(let i=1;i<st.length;i++)if(t<=st[i][0]){const a=st[i-1],b=st[i],u=(t-a[0])/(b[0]-a[0]);return a[1].map((v,j)=>Math.round(v+(b[1][j]-v)*u))}return st[4][1]}
+['lg1','lg2'].forEach(id=>{document.getElementById(id).style.background='linear-gradient(90deg,'+[-90,-80,-70,-60,-50,-40].map(d=>`rgb(${col(d)})`).join(',')+')'});
+
+// ---------- plans ----------
+const IMG={};for(const k in PLANS){const im=new Image();im.src=PLANS[k].img;IMG[k]=im}
+['hPlan','pPlan'].forEach(id=>{const s=document.getElementById(id);for(const k in PLANS)s.add(new Option(PLANS[k].label,k));s.onchange=()=>{if(id==='pPlan')document.getElementById('pMpp').value=MPP[s.value];id==='hPlan'?drawHeat():drawPred()}});
+const MPP={};for(const k in PLANS)MPP[k]=PLANS[k].mpp;document.getElementById('pMpp').value=MPP.L1||0.03;
+function curPlan(p){return document.getElementById(p==='h'?'hPlan':'pPlan').value}
+function cellXY(plan,pos){const P=PLANS[plan];return [(pos.col+0.5)*P.w/P.cols,(pos.row+0.5)*P.h/P.rows]}
+function prepCanvas(id,plan){const c=document.getElementById(id),P=PLANS[plan];c.width=P.w;c.height=P.h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,P.w,P.h);x.drawImage(IMG[plan],0,0);return [c,x,P]}
+function title(x,P,t1,t2){x.fillStyle='rgba(255,255,255,.9)';x.fillRect(0,0,P.w,46);x.fillStyle='#1d2430';x.font='600 20px Segoe UI';x.fillText(t1,14,22);x.font='14px Segoe UI';x.fillStyle='#5b6575';x.fillText(t2,14,40)}
+
+// ---------- measured heatmap ----------
+function drawHeat(){const plan=curPlan('h');if(!IMG[plan].complete){IMG[plan].onload=drawHeat;return}
+ const [c,x,P]=prepCanvas('heatC',plan);
+ const band=document.getElementById('hBand').value,net=document.getElementById('hNet').value,pw=+document.getElementById('hPow').value,op=+document.getElementById('hOp').value;
+ const floorsTxt=document.getElementById('hFloors').value.trim().toUpperCase();const floors=floorsTxt?floorsTxt.split(/[ ,]+/):null;
+ const cellW=P.w/P.cols,rad=+document.getElementById('hRad').value*cellW;
+ const pts=[];POINTS.forEach(p=>{if(!p.pos||planForFloor(p.pos.floor)!==plan)return;if(floors&&!floors.includes(p.pos.floor))return;
+  const os=OBS.filter(o=>o.point===p.name&&(band==='all'||o.band===band)&&(net==='all'||HOTEL.has(o.ssid)));if(!os.length)return;
+  const v=Math.max(...os.map(o=>o.dbm));const [px,py]=cellXY(plan,p.pos);pts.push({px,py,v,name:p.name})});
+ if(!pts.length){title(x,P,'No points for this plan and filter','Check the floor names (e.g. L1, L8, PL) and that hotel SSIDs are ticked on the Load tab.');return}
+ const S=6,gw=Math.ceil(P.w/S),gh=Math.ceil(P.h/S),ov=document.createElement('canvas');ov.width=gw;ov.height=gh;const ox=ov.getContext('2d'),id=ox.createImageData(gw,gh);
+ for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){const X=i*S,Y=j*S;let ws=0,vs=0,near=Infinity,exact=null;
+  for(const p of pts){const d=Math.hypot(X-p.px,Y-p.py);if(d<near)near=d;if(d<1){exact=p.v;break}if(d>rad)continue;const w=1/Math.pow(d,pw);ws+=w;vs+=w*p.v}
+  const k=(j*gw+i)*4;if(exact===null&&(near>rad||!ws))continue;const v=exact??vs/ws;const [r,g,b]=col(v);id.data[k]=r;id.data[k+1]=g;id.data[k+2]=b;id.data[k+3]=Math.round(op*255)}
+ ox.putImageData(id,0,0);x.imageSmoothingEnabled=true;x.drawImage(ov,0,0,P.w,P.h);
+ x.font='600 13px Segoe UI';pts.forEach(p=>{x.fillStyle='#1d2430';x.beginPath();x.arc(p.px,p.py,5,0,7);x.fill();x.fillStyle='rgba(255,255,255,.85)';const t=`${p.name} ${Math.round(p.v)}`;x.fillRect(p.px+7,p.py-9,x.measureText(t).width+6,18);x.fillStyle='#1d2430';x.fillText(t,p.px+10,p.py+5)});
+ title(x,P,`Existing WLAN – measured survey · ${P.label}`,`${net==='hotel'?'Hotel SSIDs':'All networks'}, ${band==='all'?'2.4 + 5 GHz':band} · IDW interpolation (p = ${pw}) from ${pts.length} measured points · values in dBm (converted from netsh %) · KM-WiSurvey`)}
+
+// ---------- predictive ----------
+const APs={};for(const k in PLANS)APs[k]=[];let cal=null;
+
+document.getElementById('planfiles').onchange=e=>{for(const f of e.target.files){const k=f.name.replace(/\.[^.]+$/,'').toUpperCase();const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{PLANS[k]={label:k+' (uploaded plan)',cols:16,rows:Math.round(16*im.height/im.width),w:im.width,h:im.height,mpp:0.03,img:r.result};IMG[k]=im;MPP[k]=0.03;APs[k]=[];['hPlan','pPlan'].forEach(id=>document.getElementById(id).add(new Option(k+' (uploaded plan)',k)))};im.src=r.result};r.readAsDataURL(f)}};
+function calStart(){cal=[];document.getElementById('pMsg').textContent='Calibration: click two points a known distance apart (e.g. two structural grid bubbles), then enter the distance in metres.'}
+const pc=document.getElementById('predC');
+pc.addEventListener('click',e=>{const r=pc.getBoundingClientRect(),X=(e.clientX-r.left)*pc.width/r.width,Y=(e.clientY-r.top)*pc.height/r.height,plan=curPlan('p');
+ if(cal){cal.push([X,Y]);if(cal.length===2){const m=parseFloat(prompt('Distance between the two points in metres:'));if(m>0){const px=Math.hypot(cal[0][0]-cal[1][0],cal[0][1]-cal[1][1]);MPP[plan]=m/px;document.getElementById('pMpp').value=MPP[plan].toFixed(5)}cal=null;document.getElementById('pMsg').textContent='Calibrated: '+MPP[plan].toFixed(5)+' m per pixel.'}drawPred();return}
+ const [p,name]=document.getElementById('pModel').value.split('|');APs[plan].push({x:X,y:Y,p:+p,name});drawPred()});
+pc.addEventListener('contextmenu',e=>{e.preventDefault();const r=pc.getBoundingClientRect(),X=(e.clientX-r.left)*pc.width/r.width,Y=(e.clientY-r.top)*pc.height/r.height,plan=curPlan('p');
+ let bi=-1,bd=30;APs[plan].forEach((a,i)=>{const d=Math.hypot(a.x-X,a.y-Y);if(d<bd){bd=d;bi=i}});if(bi>=0){APs[plan].splice(bi,1);drawPred()}});
+document.getElementById('pMpp').onchange=e=>{MPP[curPlan('p')]=+e.target.value};
+function drawPred(){const plan=curPlan('p');if(!IMG[plan].complete){IMG[plan].onload=drawPred;return}
+ const [c,x,P]=prepCanvas('predC',plan),aps=APs[plan],n=+document.getElementById('pN').value,f=document.getElementById('pBand').value==='5'?5200:2437,mpp=MPP[plan];
+ const L1=20*Math.log10(f)-27.55;
+ if(aps.length){const S=6,gw=Math.ceil(P.w/S),gh=Math.ceil(P.h/S),ov=document.createElement('canvas');ov.width=gw;ov.height=gh;const ox=ov.getContext('2d'),id=ox.createImageData(gw,gh),val=new Float32Array(gw*gh);
+  for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){let best=-200;for(const a of aps){const d=Math.max(1,Math.hypot(i*S-a.x,j*S-a.y)*mpp);const v=a.p-(L1+10*n*Math.log10(d));if(v>best)best=v}
+   val[j*gw+i]=best;const k=(j*gw+i)*4;if(best<-92)continue;const [r,g,b]=col(best);id.data[k]=r;id.data[k+1]=g;id.data[k+2]=b;id.data[k+3]=140}
+  ox.putImageData(id,0,0);x.drawImage(ov,0,0,P.w,P.h);
+  x.fillStyle='#1d2430';for(let j=1;j<gh;j++)for(let i=1;i<gw;i++){const a=val[j*gw+i]>=-67,b=val[j*gw+i-1]>=-67,c2=val[(j-1)*gw+i]>=-67;if(a!==b||a!==c2)x.fillRect(i*S,j*S,2,2)}}
+ aps.forEach((a,i)=>{x.fillStyle='#8a1538';x.beginPath();x.arc(a.x,a.y,8,0,7);x.fill();x.strokeStyle='#fff';x.lineWidth=2;x.stroke();x.fillStyle='#1d2430';x.font='600 12px Segoe UI';x.fillText('AP'+(i+1),a.x+10,a.y-8)});
+ const cover=aps.length?'':'Click the plan to place APs.';
+ title(x,P,`Proposed WLAN – predictive simulation · ${P.label}`,`${aps.length} APs · ${f===5200?'5 GHz':'2.4 GHz'} · log-distance model, n = ${n}, scale ${mpp.toFixed(4)} m/px · dashed contour −67 dBm · KM-WiSurvey ${cover}`)}
+
+function savePNG(id,name){const a=document.createElement('a');a.href=document.getElementById(id).toDataURL('image/png');a.download='KM-WiSurvey_'+name+'.png';a.click()}
+</script>
+</body>
+</html>

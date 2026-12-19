@@ -1,0 +1,5 @@
+Survey/
+plans/drawings/
+*.pdf
+observations_raw.csv
+__pycache__/
