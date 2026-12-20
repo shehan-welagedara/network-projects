@@ -220,11 +220,7 @@ ip access-list extended STAFF-IN
  permit ip any any
 ip route 0.0.0.0 0.0.0.0 10.255.255.1
 aaa new-model
-radius server AAA-SRV
- address ipv4 10.20.100.20 auth-port 1645 acct-port 1646
- key KMyst-Radius-2026
-exit
-aaa authentication login default group radius local
+aaa authentication login default local
 ip access-list standard MGMT-ONLY
  permit host 10.20.100.30
  permit 10.20.10.0 0.0.0.255

@@ -22,22 +22,18 @@ vlan 130
 vlan 999
  name PARKING
 exit
-ip dhcp snooping
-ip dhcp snooping vlan 10,30,40,100,130
-no ip dhcp snooping information option
+! DHCP snooping not used here: Packet Tracer cannot trust a Port-channel, so it would drop DHCP offers
 interface range GigabitEthernet0/1-2
  description Uplink to KM-CORE-SW1 (Po3)
  switchport mode trunk
  switchport trunk native vlan 999
  switchport trunk allowed vlan 10,30,40,100,130,999
- ip dhcp snooping trust
  channel-group 3 mode active
  no shutdown
 interface Port-channel3
  switchport mode trunk
  switchport trunk native vlan 999
  switchport trunk allowed vlan 10,30,40,100,130,999
- ip dhcp snooping trust
 interface FastEthernet0/1
  description L08-AP01 lightweight AP
  switchport mode access
@@ -49,7 +45,6 @@ interface FastEthernet0/1
  switchport port-security maximum 1
  switchport port-security mac-address sticky
  switchport port-security violation restrict
- ip dhcp snooping limit rate 15
  no shutdown
 interface FastEthernet0/2
  description R801-STB
@@ -62,7 +57,6 @@ interface FastEthernet0/2
  switchport port-security maximum 2
  switchport port-security mac-address sticky
  switchport port-security violation restrict
- ip dhcp snooping limit rate 15
  no shutdown
 interface range FastEthernet0/3-24
  description UNUSED

@@ -196,13 +196,13 @@ ip access-list extended STAFF-IN
  deny ip any 10.20.130.0 0.0.0.255
  permit ip any any
 ip route 0.0.0.0 0.0.0.0 10.255.255.1
-""" + mgmt_lines().replace(f"radius-server host 10.20.100.20 auth-port 1645 key {S['radius']}\n", f"radius server AAA-SRV\n address ipv4 10.20.100.20 auth-port 1645 acct-port 1646\n key {S['radius']}\nexit\n") + END
+""" + mgmt_lines().replace(f"radius-server host 10.20.100.20 auth-port 1645 key {S['radius']}\n", "").replace("aaa authentication login default group radius local", "aaa authentication login default local") + END
 cfg['KM-CORE-SW1'] = c
-def access(host, ip, trunk, ports, po=None):
+def access(host, ip, trunk, ports, po=None, snoop=True):
     s = base(host) + "spanning-tree mode rapid-pvst\n"
     for v in VLANS:
         if v[0] in (10, 30, 40, 100, 130, 999): s += f"vlan {v[0]}\n name {v[1]}\n"
-    s += "exit\nip dhcp snooping\nip dhcp snooping vlan 10,30,40,100,130\nno ip dhcp snooping information option\n"
+    s += "exit\n" + ("ip dhcp snooping\nip dhcp snooping vlan 10,30,40,100,130\nno ip dhcp snooping information option\n" if snoop else "! DHCP snooping not used here: Packet Tracer cannot trust a Port-channel, so it would drop DHCP offers\n")
     if po:
         s += f"""interface range GigabitEthernet0/1-2
  description Uplink to KM-CORE-SW1 (Po{po})
@@ -263,7 +263,8 @@ ip default-gateway 10.20.10.1
 """ + mgmt_lines() + END
     return s
 for sw, n, ip, ap, wired, wv in FLOORS:
-    cfg[sw] = access(sw, ip, '10,30,40,100,130,999', [(1, f'{ap} lightweight AP', 10, True), (2, f'{wired}', wv, False)], po=n)
+    cfg[sw] = access(sw, ip, '10,30,40,100,130,999', [(1, f'{ap} lightweight AP', 10, True), (2, f'{wired}', wv, False)], po=n, snoop=False)
+    cfg[sw] = '\n'.join(l for l in cfg[sw].split('\n') if 'ip dhcp snooping trust' not in l and 'ip dhcp snooping limit' not in l) 
 cfg['KM-SF-SW1'] = access('KM-SF-SW1', '10.20.10.15', '10,30,40,100,999',
     [(1, 'AAA-SRV (RADIUS, NTP, Syslog)', 100, False), (2, 'OPERA-PMS', 100, False), (3, 'KEYCARD-SRV', 100, False),
      (4, 'IPTV-HEADEND', 30, False), (5, 'CCTV-NVR', 40, False), (6, 'IT-ADMIN-PC', 100, False)])

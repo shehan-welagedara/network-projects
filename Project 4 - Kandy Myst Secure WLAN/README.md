@@ -8,7 +8,7 @@ Packet Tracer 9.0.1 build of the secure enterprise WLAN redesign. Open the physi
 - One L3 core with SVI gateways, DHCP pools and inter-VLAN ACLs that implement the Part B firewall policy (Table 13).
 - A WLC with five WLANs mapped to five VLANs; lightweight APs on access ports in the management VLAN only (closes Part A finding 5.1).
 - 802.1X (WPA2-Enterprise in Packet Tracer) for staff and POS against a RADIUS server; PSK for TVs, devices and the guest SSID.
-- Access-layer hardening: LACP uplinks, DHCP snooping, port security, BPDU guard, unused ports shut in VLAN 999, SSH-only management restricted to the IT admin PC, RADIUS login with local fallback, syslog and NTP.
+- Access-layer hardening: LACP uplinks, port security, BPDU guard, unused ports shut in VLAN 999, SSH-only management restricted to the IT admin PC, RADIUS login on the access switches with local fallback, syslog and NTP. DHCP snooping runs on KM-SF-SW1 only: Packet Tracer cannot mark a Port-channel as trusted, so on the floor switches it would drop every DHCP offer.
 
 ## 2. Device list
 
@@ -142,7 +142,7 @@ All other end devices use DHCP. The APs and the WLC management interface share V
 
 ## 6. Server GUI settings
 
-- **AAA-SRV** (10.20.100.20): Services > AAA = On. Network Configuration – add these clients, all type Radius, key KMyst-Radius-2026: KM-WLC1 10.20.10.5; KM-CORE-SW1 10.20.100.1; KM-L01-ACS1 10.20.10.11; KM-L05-ACS1 10.20.10.12; KM-L08-ACS1 10.20.10.13; KM-L15-ACS1 10.20.10.14; KM-SF-SW1 10.20.10.15. User Setup: staff01 / Staff@2026, staff02 / Staff2@2026, pos01 / Pos@2026, netadmin / KMyst@Net2026. Services > NTP = On; Services > SYSLOG = On; turn DHCP, DNS, HTTP and HTTPS Off.
+- **AAA-SRV** (10.20.100.20): Services > AAA = On. Network Configuration – add these clients, all type Radius, key KMyst-Radius-2026: KM-WLC1 10.20.10.5; KM-L01-ACS1 10.20.10.11; KM-L05-ACS1 10.20.10.12; KM-L08-ACS1 10.20.10.13; KM-L15-ACS1 10.20.10.14; KM-SF-SW1 10.20.10.15. User Setup: staff01 / Staff@2026, staff02 / Staff2@2026, pos01 / Pos@2026, netadmin / KMyst@Net2026. Services > NTP = On; Services > SYSLOG = On; turn DHCP, DNS, HTTP and HTTPS Off.
 - **INTERNET-SRV** (192.0.2.10): DNS On with A records www.example.com and pay.example.com → 192.0.2.10; HTTP and HTTPS On; DHCP Off.
 - **OPERA-PMS, KEYCARD-SRV, IPTV-HEADEND, CCTV-NVR**: static IP only (section 4); switch every service Off except HTTP on OPERA-PMS (to show POS can reach it).
 
@@ -177,7 +177,7 @@ All other end devices use DHCP. The APs and the WLC management interface share V
 | PT-09 Guest isolation | GUEST-LAPTOP: browse http://www.example.com; ping 10.20.100.20 | Internet works; hotel server unreachable (GUEST-IN) |
 | PT-10 Internet via NAT | KM-EDGE-R1: show ip nat translations while a guest and a staff device browse | Both translated to 203.0.113.2 on the primary line |
 | PT-11 IPTV containment | R801-STB: ping 10.20.30.10, then ping 10.20.100.21 | Head-end reachable; PMS unreachable (IPTV-IN) |
-| PT-12 DHCP snooping | KM-L01-ACS1: show ip dhcp snooping binding | Bindings for FO-PC and the AP on untrusted ports |
+| PT-12 DHCP snooping | KM-SF-SW1: show ip dhcp snooping | Snooping enabled for VLANs 10, 30, 40, 100, 130; uplink Gi0/1 trusted |
 | PT-13 Port security | KM-L01-ACS1: show port-security | Fa0/1 and Fa0/2 secure, sticky MACs learnt |
 | PT-14 Management plane | IT-ADMIN-PC: ssh -l netadmin 10.20.10.11 (RADIUS); STAFF-LAPTOP: ssh 10.20.10.11 | Admin PC logs in via RADIUS; staff laptop refused |
 | PT-15 Logging and time | KM-CORE-SW1: show ntp status; AAA-SRV Services > SYSLOG | NTP synchronised to 10.20.100.20; syslog entries received |
@@ -204,3 +204,5 @@ All other end devices use DHCP. The APs and the WLC management interface share V
 | SD-WAN appliance: guests on their own line, NAT failover | ISR4331 with one NAT rule and a floating static route | No guest/staff line split; NAT does not fail over to WAN2 |
 | Firewall between zones | Core SVI ACLs and edge ACL | Stateless filtering only |
 | PoE+ switches | AP power adapters | No PoE budget modelled |
+| DHCP snooping on every access switch | Snooping on KM-SF-SW1 only | Packet Tracer cannot trust a Port-channel |
+| RADIUS login on the core | Local login on KM-CORE-SW1 | The 3650 in Packet Tracer rejects the RADIUS server commands |
