@@ -78,7 +78,7 @@ interface Vlan10
 exit
 ip default-gateway 10.20.10.1
 aaa new-model
-radius-server host 10.20.100.20 key KMyst-Radius-2026
+radius-server host 10.20.100.20 auth-port 1645 key KMyst-Radius-2026
 aaa authentication login default group radius local
 ip access-list standard MGMT-ONLY
  permit host 10.20.100.30

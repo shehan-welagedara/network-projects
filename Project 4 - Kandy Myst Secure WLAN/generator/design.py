@@ -21,11 +21,11 @@ WLANS = [  # id, ssid, vlan, iface, security
 # hostname, PT model, role, zone, mgmt/IP note
 DEVICES = [
  ('ISP-DIALOG', '2911', 'Simulated ISP 1 (corporate line)', 'Internet', 'G0/0 203.0.113.1/30 · G0/1 192.0.2.1/24'),
- ('ISP-SLT', '2911', 'Simulated ISP 2 (guest line)', 'Internet', 'G0/0 198.51.100.1/30 · G0/1 192.0.2.2/24'),
+ ('ISP-SLT', '2911', 'Simulated ISP 2 (backup line)', 'Internet', 'G0/0 198.51.100.1/30 · G0/1 192.0.2.2/24'),
  ('ISP-SW1', '2960-24TT', 'Internet exchange switch', 'Internet', 'no IP'),
  ('INTERNET-SRV', 'Server-PT', 'Public web, DNS, payment and vendor cloud stand-in', 'Internet', '192.0.2.10/24 · GW .1'),
  ('EXT-PC', 'PC-PT', 'Outside user / attacker test host', 'Internet', '192.0.2.50/24 · GW .1'),
- ('KM-EDGE-R1', 'ISR4331', 'Edge router: dual ISP, NAT, guest PBR, anti-spoof ACL (SD-WAN stand-in)', 'Server room L2', 'G0/0/0 203.0.113.2 · G0/0/1 198.51.100.2 · G0/0/2 10.255.255.1/30'),
+ ('KM-EDGE-R1', 'ISR4331', 'Edge router: dual ISP with floating backup route, NAT, anti-spoof ACL (SD-WAN stand-in)', 'Server room L2', 'G0/0/0 203.0.113.2 · G0/0/1 198.51.100.2 · G0/0/2 10.255.255.1/30'),
  ('KM-CORE-SW1', '3650-24PS', 'Core L3 switch (stand-in for 2 × C9500 SVL): SVIs, DHCP, inter-VLAN ACLs, STP root', 'Server room L2', 'Gi1/0/24 10.255.255.2/30 · SVIs x.x.x.1'),
  ('KM-WLC1', 'WLC-3504', 'Wireless LAN controller (stand-in for C9800-L HA pair)', 'Server room L2', 'mgmt 10.20.10.5'),
  ('KM-SF-SW1', '2960-24TT', 'Server-farm access switch', 'Server room L2', 'Vlan10 10.20.10.15'),
@@ -59,7 +59,7 @@ FLOORS = [('KM-L01-ACS1', 1, '10.20.10.11', 'L01-AP01', 'FO-PC', 100), ('KM-L05-
           ('KM-L08-ACS1', 3, '10.20.10.13', 'L08-AP01', 'R801-STB', 30), ('KM-L15-ACS1', 4, '10.20.10.14', 'L15-AP01', 'KOSMOS-POS', 130)]
 LINKS = [
  ('ISP-DIALOG', 'G0/0', 'KM-EDGE-R1', 'G0/0/0', 'Copper straight', 'WAN 1 – corporate line 203.0.113.0/30'),
- ('ISP-SLT', 'G0/0', 'KM-EDGE-R1', 'G0/0/1', 'Copper straight', 'WAN 2 – guest line 198.51.100.0/30'),
+ ('ISP-SLT', 'G0/0', 'KM-EDGE-R1', 'G0/0/1', 'Copper straight', 'WAN 2 – backup line 198.51.100.0/30'),
  ('ISP-DIALOG', 'G0/1', 'ISP-SW1', 'Fa0/1', 'Copper straight', 'Internet 192.0.2.0/24'),
  ('ISP-SLT', 'G0/1', 'ISP-SW1', 'Fa0/2', 'Copper straight', 'Internet 192.0.2.0/24'),
  ('INTERNET-SRV', 'Fa0', 'ISP-SW1', 'Fa0/3', 'Copper straight', 'Internet server'),

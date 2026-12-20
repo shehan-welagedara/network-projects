@@ -15,7 +15,7 @@ def mgmt_lines(radius=True, acl=True):
     s = ""
     if radius:
         s += f"""aaa new-model
-radius-server host 10.20.100.20 key {S['radius']}
+radius-server host 10.20.100.20 auth-port 1645 key {S['radius']}
 aaa authentication login default group radius local
 """
     if acl:
@@ -83,7 +83,6 @@ interface GigabitEthernet0/0/2
  description Transit to KM-CORE-SW1 Gi1/0/24
  ip address 10.255.255.1 255.255.255.252
  ip nat inside
- ip policy route-map GUEST-PBR
  no shutdown
 exit
 ! anti-spoofing: private sources can never arrive from the internet
@@ -92,20 +91,11 @@ ip access-list extended OUTSIDE-IN
  deny ip 172.16.0.0 0.15.255.255 any
  deny ip 192.168.0.0 0.0.255.255 any
  permit ip any any
-! NAT: staff/back-office use the corporate line, guests use the guest line
+! NAT overload on the primary line (Packet Tracer has no policy-based routing, so guests cannot be steered to WAN2)
 ip access-list standard NAT-CORP
  permit 10.20.0.0 0.0.255.255
-ip access-list standard NAT-GUEST
  permit 172.20.0.0 0.0.3.255
 ip nat inside source list NAT-CORP interface GigabitEthernet0/0/0 overload
-ip nat inside source list NAT-GUEST interface GigabitEthernet0/0/1 overload
-! policy-based routing sends guest traffic to the guest ISP
-ip access-list extended GUEST-SRC
- permit ip 172.20.0.0 0.0.3.255 any
-route-map GUEST-PBR permit 10
- match ip address GUEST-SRC
- set ip next-hop 198.51.100.1
-exit
 ip route 0.0.0.0 0.0.0.0 203.0.113.1
 ip route 0.0.0.0 0.0.0.0 198.51.100.1 10
 ip route 10.20.0.0 255.255.0.0 10.255.255.2
@@ -171,7 +161,6 @@ for v in VLANS:
 for v in VLANS:
     if v[2] is None: continue
     c += f"ip dhcp pool {v[1]}\n network {v[2]} {v[3]}\n default-router {v[4]}\n dns-server 192.0.2.10\n"
-    if v[0] == 10: c += " option 43 hex f104.0a14.0a05\n"
 c += """exit
 ! ---- inter-VLAN security policy (Part B, Table 13) ----
 ip access-list extended GUEST-IN
@@ -207,7 +196,7 @@ ip access-list extended STAFF-IN
  deny ip any 10.20.130.0 0.0.0.255
  permit ip any any
 ip route 0.0.0.0 0.0.0.0 10.255.255.1
-""" + mgmt_lines() + END
+""" + mgmt_lines().replace(f"radius-server host 10.20.100.20 auth-port 1645 key {S['radius']}\n", f"radius server AAA-SRV\n address ipv4 10.20.100.20 auth-port 1645 acct-port 1646\n key {S['radius']}\nexit\n") + END
 cfg['KM-CORE-SW1'] = c
 def access(host, ip, trunk, ports, po=None):
     s = base(host) + "spanning-tree mode rapid-pvst\n"

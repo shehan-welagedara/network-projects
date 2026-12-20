@@ -156,7 +156,6 @@ ip dhcp pool MGMT
  network 10.20.10.0 255.255.255.0
  default-router 10.20.10.1
  dns-server 192.0.2.10
- option 43 hex f104.0a14.0a05
 ip dhcp pool IPTV
  network 10.20.30.0 255.255.255.0
  default-router 10.20.30.1
@@ -221,7 +220,10 @@ ip access-list extended STAFF-IN
  permit ip any any
 ip route 0.0.0.0 0.0.0.0 10.255.255.1
 aaa new-model
-radius-server host 10.20.100.20 key KMyst-Radius-2026
+radius server AAA-SRV
+ address ipv4 10.20.100.20 auth-port 1645 acct-port 1646
+ key KMyst-Radius-2026
+exit
 aaa authentication login default group radius local
 ip access-list standard MGMT-ONLY
  permit host 10.20.100.30

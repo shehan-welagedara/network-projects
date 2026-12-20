@@ -4,7 +4,7 @@ Packet Tracer 9.0.1 build of the secure enterprise WLAN redesign. Open the physi
 
 ## 1. What the build proves
 
-- Dual-ISP edge: staff and back-office traffic leaves on the corporate line (ISP-DIALOG); guest traffic is policy-routed to the guest line (ISP-SLT), each with its own NAT.
+- Dual-ISP edge: all hotel traffic is NAT-translated on the primary line (ISP-DIALOG) and a floating static route keeps the backup line (ISP-SLT) ready. Packet Tracer has no policy-based routing, so the production rule that sends guests to their own line is documented, not simulated.
 - One L3 core with SVI gateways, DHCP pools and inter-VLAN ACLs that implement the Part B firewall policy (Table 13).
 - A WLC with five WLANs mapped to five VLANs; lightweight APs on access ports in the management VLAN only (closes Part A finding 5.1).
 - 802.1X (WPA2-Enterprise in Packet Tracer) for staff and POS against a RADIUS server; PSK for TVs, devices and the guest SSID.
@@ -15,11 +15,11 @@ Packet Tracer 9.0.1 build of the secure enterprise WLAN redesign. Open the physi
 | Hostname | Packet Tracer model | Role | Zone | Addressing |
 |---|---|---|---|---|
 | ISP-DIALOG | 2911 | Simulated ISP 1 (corporate line) | Internet | G0/0 203.0.113.1/30 · G0/1 192.0.2.1/24 |
-| ISP-SLT | 2911 | Simulated ISP 2 (guest line) | Internet | G0/0 198.51.100.1/30 · G0/1 192.0.2.2/24 |
+| ISP-SLT | 2911 | Simulated ISP 2 (backup line) | Internet | G0/0 198.51.100.1/30 · G0/1 192.0.2.2/24 |
 | ISP-SW1 | 2960-24TT | Internet exchange switch | Internet | no IP |
 | INTERNET-SRV | Server-PT | Public web, DNS, payment and vendor cloud stand-in | Internet | 192.0.2.10/24 · GW .1 |
 | EXT-PC | PC-PT | Outside user / attacker test host | Internet | 192.0.2.50/24 · GW .1 |
-| KM-EDGE-R1 | ISR4331 | Edge router: dual ISP, NAT, guest PBR, anti-spoof ACL (SD-WAN stand-in) | Server room L2 | G0/0/0 203.0.113.2 · G0/0/1 198.51.100.2 · G0/0/2 10.255.255.1/30 |
+| KM-EDGE-R1 | ISR4331 | Edge router: dual ISP with floating backup route, NAT, anti-spoof ACL (SD-WAN stand-in) | Server room L2 | G0/0/0 203.0.113.2 · G0/0/1 198.51.100.2 · G0/0/2 10.255.255.1/30 |
 | KM-CORE-SW1 | 3650-24PS | Core L3 switch (stand-in for 2 × C9500 SVL): SVIs, DHCP, inter-VLAN ACLs, STP root | Server room L2 | Gi1/0/24 10.255.255.2/30 · SVIs x.x.x.1 |
 | KM-WLC1 | WLC-3504 | Wireless LAN controller (stand-in for C9800-L HA pair) | Server room L2 | mgmt 10.20.10.5 |
 | KM-SF-SW1 | 2960-24TT | Server-farm access switch | Server room L2 | Vlan10 10.20.10.15 |
@@ -55,7 +55,7 @@ Physical preparation: the 3650-24PS needs an AC power supply dragged into its po
 | # | From | Port | To | Port | Cable | Purpose |
 |---|---|---|---|---|---|---|
 | 1 | ISP-DIALOG | G0/0 | KM-EDGE-R1 | G0/0/0 | Copper straight | WAN 1 – corporate line 203.0.113.0/30 |
-| 2 | ISP-SLT | G0/0 | KM-EDGE-R1 | G0/0/1 | Copper straight | WAN 2 – guest line 198.51.100.0/30 |
+| 2 | ISP-SLT | G0/0 | KM-EDGE-R1 | G0/0/1 | Copper straight | WAN 2 – backup line 198.51.100.0/30 |
 | 3 | ISP-DIALOG | G0/1 | ISP-SW1 | Fa0/1 | Copper straight | Internet 192.0.2.0/24 |
 | 4 | ISP-SLT | G0/1 | ISP-SW1 | Fa0/2 | Copper straight | Internet 192.0.2.0/24 |
 | 5 | INTERNET-SRV | Fa0 | ISP-SW1 | Fa0/3 | Copper straight | Internet server |
@@ -112,7 +112,7 @@ Wireless associations (no cable):
 | 999 | PARKING | – | – | – | – | Unused ports and trunk native VLAN (no hosts) |
 | – | Transit | 10.255.255.0/30 | edge .1, core .2 | – | – | Routed link edge ↔ core |
 | – | WAN1 | 203.0.113.0/30 | ISP-DIALOG .1, edge .2 | – | – | Corporate internet line |
-| – | WAN2 | 198.51.100.0/30 | ISP-SLT .1, edge .2 | – | – | Guest internet line |
+| – | WAN2 | 198.51.100.0/30 | ISP-SLT .1, edge .2 | – | – | Backup internet line |
 | – | Internet LAN | 192.0.2.0/24 | ISP-DIALOG .1, ISP-SLT .2 | – | – | INTERNET-SRV .10, EXT-PC .50 |
 
 Static hosts (set on the Desktop > IP Configuration tab):
@@ -128,7 +128,7 @@ Static hosts (set on the Desktop > IP Configuration tab):
 | CCTV-NVR | 10.20.40.10 | 255.255.255.0 | 10.20.40.1 | 192.0.2.10 |
 | IT-ADMIN-PC | 10.20.100.30 | 255.255.255.0 | 10.20.100.1 | 192.0.2.10 |
 
-All other end devices use DHCP. The MGMT pool sends DHCP option 43 (hex f104.0a14.0a05 = WLC 10.20.10.5) so APs find the controller.
+All other end devices use DHCP. The APs and the WLC management interface share VLAN 10, so the APs find the controller by CAPWAP broadcast; in production DHCP option 43 would point them at the controller (Packet Tracer's IOS DHCP pool does not accept option 43).
 
 ## 5. Build order
 
@@ -151,7 +151,7 @@ All other end devices use DHCP. The MGMT pool sends DHCP option 43 (hex f104.0a1
 - Config tab > Management interface: IP 10.20.10.5, mask 255.255.255.0, gateway 10.20.10.1 (leave VLAN 0 – the core sends VLAN 10 untagged as native).
 - From IT-ADMIN-PC, Desktop > Web Browser > http://10.20.10.5. Create the admin account (admin / KMyst@Wlc2026) and log in.
 - Controller > Interfaces > New, five times: staff VLAN 120 IP 10.20.120.5; pos VLAN 130 IP 10.20.130.5; iptv VLAN 30 IP 10.20.30.5; devices VLAN 140 IP 10.20.140.5; guest VLAN 200 IP 172.20.0.5 mask 255.255.252.0. For each: port 1, gateway = the VLAN's .1 address, primary DHCP server = the same .1 address.
-- Security > AAA > RADIUS > Authentication > New: server 10.20.100.20, shared secret KMyst-Radius-2026, port 1812, enabled.
+- Security > AAA > RADIUS > Authentication > New: server 10.20.100.20, shared secret KMyst-Radius-2026, port 1645 (the port AAA-SRV listens on), enabled.
 - WLANs > Create New, five times: KM-Staff → interface staff, Security Layer 2 WPA+WPA2, WPA2/AES, Auth Key Mgmt 802.1X, AAA Servers tab = 10.20.100.20; KM-POS → pos, same 802.1X settings; KM-IPTV → iptv, PSK KMyst-TV-2026; KM-Devices → devices, PSK KMyst-IoT-2026; Cinnamon → guest, PSK Cinnamon@Guest26. Tick Status Enabled on each and Apply.
 - Monitor > Access Points: all four APs should be listed after they boot.
 
@@ -175,7 +175,7 @@ All other end devices use DHCP. The MGMT pool sends DHCP option 43 (hex f104.0a1
 | PT-07 Staff blocked from MGMT | STAFF-LAPTOP: ping 10.20.10.11 | Destination host unreachable (STAFF-IN) |
 | PT-08 POS scope | POS-HANDHELD: browse http://10.20.100.21 and https://pay.example.com; ping 10.20.120.1 | PMS and payment site open; other traffic denied (POS-IN) |
 | PT-09 Guest isolation | GUEST-LAPTOP: browse http://www.example.com; ping 10.20.100.20 | Internet works; hotel server unreachable (GUEST-IN) |
-| PT-10 Dual ISP | KM-EDGE-R1: show ip nat translations while a guest and a staff device browse | Guest sessions use 198.51.100.2, staff sessions use 203.0.113.2 |
+| PT-10 Internet via NAT | KM-EDGE-R1: show ip nat translations while a guest and a staff device browse | Both translated to 203.0.113.2 on the primary line |
 | PT-11 IPTV containment | R801-STB: ping 10.20.30.10, then ping 10.20.100.21 | Head-end reachable; PMS unreachable (IPTV-IN) |
 | PT-12 DHCP snooping | KM-L01-ACS1: show ip dhcp snooping binding | Bindings for FO-PC and the AP on untrusted ports |
 | PT-13 Port security | KM-L01-ACS1: show port-security | Fa0/1 and Fa0/2 secure, sticky MACs learnt |
@@ -186,9 +186,9 @@ All other end devices use DHCP. The MGMT pool sends DHCP option 43 (hex f104.0a1
 
 - **EtherChannel stays down** – both ends must use mode active and identical trunk settings; configure the member interfaces before the Port-channel and check with show etherchannel summary.
 - **Core rejects 'switchport mode trunk'** – enter 'switchport trunk encapsulation dot1q' first, then repeat the trunk commands.
-- **APs do not join** – AP port must be access VLAN 10, the AP needs its power adapter, the MGMT pool must contain option 43 hex f104.0a14.0a05, and the WLC trunk native VLAN must be 10.
+- **APs do not join** – the AP port must be access VLAN 10, the AP needs its power adapter, and the WLC trunk's native VLAN must be 10 so the APs and the WLC share a subnet.
 - **802.1X fails** – the RADIUS client on AAA-SRV must be 10.20.10.5 with key KMyst-Radius-2026, the WLAN must point at the RADIUS server, and the user must exist.
-- **Guests have no internet** – check show route-map and show ip nat translations on KM-EDGE-R1. If your Packet Tracer version rejects 'ip policy route-map', remove it; guests then use WAN1 with NAT-CORP extended to 172.20.0.0/22, and note this as a simulation limit.
+- **Guests have no internet** – check show ip nat translations and show access-lists NAT-CORP on KM-EDGE-R1 (it must include 172.20.0.0 0.0.3.255), and GUEST-IN on KM-CORE-SW1.
 - **Switch SSH refused** – generate RSA keys (crypto key generate rsa general-keys modulus 1024), check the MGMT-ONLY access list and that AAA-SRV lists the switch as a RADIUS client; the local admin account still works if RADIUS is down.
 - **Port goes err-disabled** – BPDU guard or port security tripped: shutdown / no shutdown the port after removing the cause.
 
@@ -201,6 +201,6 @@ All other end devices use DHCP. The MGMT pool sends DHCP option 43 (hex f104.0a1
 | C9105AXW / C9120AXI Wi-Fi 6 APs | LAP 3702i (Wi-Fi 5) | Radio features differ; logic identical |
 | WPA3-Enterprise EAP-TLS with Intune certificates | WPA2-Enterprise with username/password | Proves 802.1X and RADIUS, not certificates |
 | Guest portal + OWE, identity PSK for TVs | WPA2-PSK | Isolation is proved by VLAN and ACL, not by the portal |
-| SD-WAN appliance with failover NAT | ISR4331 with PBR and floating route | Corporate NAT does not fail over to WAN2 |
+| SD-WAN appliance: guests on their own line, NAT failover | ISR4331 with one NAT rule and a floating static route | No guest/staff line split; NAT does not fail over to WAN2 |
 | Firewall between zones | Core SVI ACLs and edge ACL | Stateless filtering only |
 | PoE+ switches | AP power adapters | No PoE budget modelled |

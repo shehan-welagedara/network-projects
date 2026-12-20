@@ -32,8 +32,8 @@ dev('EXT-PC', 'iWorkstation@2x.png', 9.9, 2.1, 0.62, 'PC-PT · 192.0.2.50')
 dev('ISP-SW1', 'iSwitch@2x.png', 12.3, 2.25, 0.75, '2960-24TT')
 dev('INTERNET-SRV', 'iServer@2x.png', 14.7, 2.0, 0.48, 'Server-PT · 192.0.2.10 · DNS, HTTP/S')
 dev('ISP-DIALOG', 'iRouter@2x.png', 10.4, 4.15, 0.7, '2911 · ISP 1 (corporate)')
-dev('ISP-SLT', 'iRouter@2x.png', 14.2, 4.15, 0.7, '2911 · ISP 2 (guest)')
-dev('KM-EDGE-R1', 'iRouter@2x.png', 12.3, 6.75, 0.8, 'ISR4331 · NAT, guest PBR, anti-spoof ACL')
+dev('ISP-SLT', 'iRouter@2x.png', 14.2, 4.15, 0.7, '2911 · ISP 2 (backup)')
+dev('KM-EDGE-R1', 'iRouter@2x.png', 12.3, 6.75, 0.8, 'ISR4331 · NAT, floating backup route, anti-spoof ACL')
 dev('KM-CORE-SW1', 'iSwitch3560@2x.png', 12.3, 8.85, 0.9, '3650-24PS · L3 core')
 dev('KM-WLC1', 'iWLC@2x.png', 7.6, 7.3, 0.85, 'WLC-3504 · mgmt 10.20.10.5 · 5 WLANs')
 srv = [('AAA-SRV', '10.20.100.20'), ('OPERA-PMS', '10.20.100.21'), ('KEYCARD-SRV', '10.20.100.22'), ('IPTV-HEADEND', '10.20.30.10'), ('CCTV-NVR', '10.20.40.10')]
@@ -65,7 +65,7 @@ cable('INTERNET-SRV', 'Fa0', 'ISP-SW1', 'Fa0/3', ta=0.3, tb=0.62)
 cable('ISP-DIALOG', 'G0/1', 'ISP-SW1', 'Fa0/1', ta=0.42, tb=0.66)
 cable('ISP-SLT', 'G0/1', 'ISP-SW1', 'Fa0/2', ta=0.42, tb=0.66)
 cable('ISP-DIALOG', 'G0/0', 'KM-EDGE-R1', 'G0/0/0', label='WAN1 203.0.113.0/30', ta=0.36, tb=0.75, lpos=0.45, ldx=-0.95, ldy=0, color='#1F3864', w=2.2)
-cable('ISP-SLT', 'G0/0', 'KM-EDGE-R1', 'G0/0/1', label='WAN2 198.51.100.0/30 (guest)', ta=0.36, tb=0.75, lpos=0.45, ldx=1.3, ldy=0, color='#1F3864', w=2.2)
+cable('ISP-SLT', 'G0/0', 'KM-EDGE-R1', 'G0/0/1', label='WAN2 198.51.100.0/30 (backup)', ta=0.36, tb=0.75, lpos=0.45, ldx=1.3, ldy=0, color='#1F3864', w=2.2)
 cable('KM-EDGE-R1', 'G0/0/2', 'KM-CORE-SW1', 'Gi1/0/24', label='routed 10.255.255.0/30', ta=0.4, tb=0.66, ldx=1.05, ldy=0, bdx=-0.45)
 cable('KM-CORE-SW1', 'Gi1/0/10', 'KM-WLC1', 'Gig1', label='trunk 10,30,120-140,200 (native 10)', ta=0.25, tb=0.75, ldy=-0.2)
 cable('KM-CORE-SW1', 'Gi1/0/11', 'KM-SF-SW1', 'Gi0/1', label='trunk 10,30,40,100', ta=0.2, tb=0.8, lpos=0.55, ldy=-0.2)
@@ -98,7 +98,7 @@ text(lx + 1.3, ly + 1.95, 2.6, 3.9, [('', 7, False)], fill='#FFFFFF', line='#9A9
 LG = [('LEGEND', True), ('━━  copper Ethernet (straight-through)', False), ('━━  WAN link (dark blue, heavy)', False), ('══  LACP EtherChannel (2 links = 1 Po)', False),
       ('- - -  wireless association (SSID colour)', False), ('[Gi0/1]  port badge at each cable end', False), ('SSID colours', True), ('KM-Staff blue · KM-POS purple', False),
       ('KM-Devices amber · Cinnamon green', False), ('Packet Tracer stand-ins', True), ('3650 = C9500 core pair', False), ('WLC-3504 = C9800-L HA pair', False),
-      ('3702i = C9105AXW / C9120AXI', False), ('WPA2-Ent = WPA3-Ent (EAP-TLS)', False), ('WPA2-PSK = portal + OWE / iPSK', False)]
+      ('3702i = C9105AXW / C9120AXI', False), ('WPA2-Ent = WPA3-Ent (EAP-TLS)', False), ('WPA2-PSK = portal + OWE / iPSK', False), ('Static backup route = SD-WAN', False)]
 for i, (t, b_) in enumerate(LG): text(lx + 1.3, ly + 0.22 + i*0.245, 2.4, 0.24, [(t, 8.5 if b_ else 7.5, b_)], align=0, top=True)
 text(PW/2, 16.25, 22.5, 0.25, [('Icons: Cisco Packet Tracer 9.0.1 artwork. Source: Author Developed 2026 - CT6052ES Wireless Networks, Shehan Welagedara (EE285759).', 7.5, False)], color='#7F7F7F')
 save('KM_Physical_Topology.vsdx')
